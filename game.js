@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { createMultiplayer } from './multiplayer.js?v=rooms6';
 
 (() => {
   const canvas=document.getElementById('game');
@@ -67,6 +68,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
   const camera=new THREE.PerspectiveCamera(44,16/9,.1,9000);
   camera.position.set(0,250,480);
   const world=new THREE.Group();scene.add(world);
+  const multiplayer=createMultiplayer();
   const hemiLight=new THREE.HemisphereLight('#dceeff','#293449',1.45);scene.add(hemiLight);
   const sun=new THREE.DirectionalLight('#ffe5bd',3.1);sun.position.set(-360,620,180);sun.castShadow=true;
   sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-620;sun.shadow.camera.right=620;
@@ -75,6 +77,30 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
   const rimLight=new THREE.DirectionalLight('#a9c9ff',1.35);rimLight.position.set(420,260,-380);scene.add(rimLight);
   const lavaGlow=new THREE.PointLight('#ff5724',620,560,2);lavaGlow.castShadow=false;scene.add(lavaGlow);
   let heroMesh,heroParts={},heroGltf=null,heroMixer=null,heroActions={},heroAction=null,portalMesh,platformLogoMaterial,lavaTexture,lavaFx=null,lavaRingGeometry,lavaDropGeometry,lavaRingMaterial,lavaDropMaterial,lavaTimeUniform={value:0},tauntTexture,flameTexture;
+  const remotePlayers=new Map();
+  const speakerStates=new Map();
+  function makeRemoteAvatar(id,name,style){
+    let avatar=remotePlayers.get(id);if(avatar)return avatar;
+    const group=new THREE.Group(),body=new THREE.Mesh(new THREE.BoxGeometry(22,34,14),new THREE.MeshStandardMaterial({color:style==='amaru'?'#47789a':'#984052',roughness:.8,flatShading:true}));body.position.y=49;group.add(body);
+    const cape=new THREE.Mesh(new THREE.PlaneGeometry(28,42),new THREE.MeshStandardMaterial({color:'#2463a8',side:THREE.DoubleSide,roughness:.9}));cape.position.set(0,50,-10);group.add(cape);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(9,9,7),new THREE.MeshStandardMaterial({color:style==='amaru'?'#a96f50':'#bb795c',roughness:.9}));head.position.y=77;group.add(head);
+    const labelCanvas=document.createElement('canvas');labelCanvas.width=256;labelCanvas.height=64;const ctx=labelCanvas.getContext('2d');ctx.fillStyle='#101827dd';ctx.beginPath();ctx.roundRect(4,5,248,54,15);ctx.fill();ctx.font='bold 26px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff1c2';ctx.fillText(String(name||'Jugador').slice(0,16),128,41);
+    const label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(labelCanvas),transparent:true,depthTest:false}));label.position.y=112;label.scale.set(96,24,1);group.add(label);
+    const speakingRing=new THREE.Mesh(new THREE.TorusGeometry(22,1.8,6,28),new THREE.MeshBasicMaterial({color:'#ffe17b',transparent:true,opacity:.9}));speakingRing.rotation.x=Math.PI/2;speakingRing.position.y=3;speakingRing.visible=speakerStates.get(id)===true;group.add(speakingRing);
+    group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});world.add(group);avatar={group,goal:null,speakingRing,isSpeaking:speakerStates.get(id)===true};remotePlayers.set(id,avatar);return avatar;
+  }
+  function clearRemotePlayers(){for(const avatar of remotePlayers.values())world.remove(avatar.group);remotePlayers.clear()}
+  window.addEventListener('puente:state',event=>{
+    const state=event.detail;if(!state?.player||state.mission!==missionIndex)return;
+    const avatar=makeRemoteAvatar(state.player,state.name,state.style);avatar.goal={x:state.x,y:state.y,z:state.z,facing:state.facing};
+  });
+  window.addEventListener('puente:roster',event=>{
+    const active=new Set((event.detail?.players||[]).map(p=>p.id));
+    for(const [id,avatar] of remotePlayers)if(!active.has(id)){world.remove(avatar.group);remotePlayers.delete(id);speakerStates.delete(id)}
+  });
+  window.addEventListener('puente:clear',clearRemotePlayers);
+  window.addEventListener('puente:speaking',event=>{const {id,speaking}=event.detail||{};if(!id)return;speakerStates.set(id,!!speaking);const avatar=remotePlayers.get(id);if(avatar){avatar.isSpeaking=!!speaking;avatar.speakingRing.visible=!!speaking}});
+  window.addEventListener('puente:peer-left',event=>{const id=event.detail?.id,avatar=remotePlayers.get(id);if(avatar)world.remove(avatar.group);remotePlayers.delete(id);speakerStates.delete(id)});
   let checkpointReached=false,checkpointFlag=null;
   let treeBarkMaterial,treeLeafTexture,treeSimpleTrunkGeometry,treeSimpleCanopyGeometry,treeSimpleLeafMaterials=[],windTrees=[],forestSoilGeometry,forestSoilMaterials=[],forestSoilPositions=[],forestAnimals=[],skyCloudGeometry,skyCloudMaterials=[],skyClouds=[],castleStoneMaterial,dragon=null,ashParticles=null,ashSmoke=null,ashStoneMaterial=null;
   let forestAnimalMaterials=[],forestAnimalBodyGeometry,forestAnimalHeadGeometry,forestAnimalLegGeometry,forestAnimalEarGeometry,platformRockGeometry;
@@ -1130,6 +1156,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
   }
 
   function resetMission(){
+    clearRemotePlayers();
     mission=missions[missionIndex];done=false;score=0;shake=0;
     checkpointReached=false;checkpointFlag=null;
     for(const key of Object.keys(keys))keys[key]=false;
@@ -1454,6 +1481,8 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
       const pulse=hero.power>0?1+Math.sin(time*.02)*.025:1;
       heroMesh.scale.setScalar(heroParts?(1.1-squash*.25)*pulse:(1-squash*.25)*pulse);
     }
+    multiplayer.sendState({mission:missionIndex,x:hero.x,y:hero.y,z:hero.z,facing:hero.facing});
+    for(const avatar of remotePlayers.values())if(avatar.goal){const smoothing=1-Math.exp(-Math.min(dt,80)*.018);avatar.group.position.x+=(avatar.goal.x-avatar.group.position.x)*smoothing;avatar.group.position.y+=(avatar.goal.y-avatar.group.position.y)*smoothing;avatar.group.position.z+=(avatar.goal.z-avatar.group.position.z)*smoothing;avatar.group.rotation.y=avatar.goal.facing||0;if(avatar.isSpeaking){const pulse=1+Math.sin(performance.now()*.012)*.17;avatar.speakingRing.scale.set(pulse,1,pulse)}}
     updateHeroAnimation(dt,time);
     shards.forEach(s=>{if(s.mesh&&!s.taken){const height=(s.platform?.y??25)+45;s.mesh.position.set(s.x,height+Math.sin(time*.003+s.x)*5,s.z);s.mesh.rotation.y=time*.002}});
     const exitPlatform=platforms[platforms.length-1];
@@ -1509,6 +1538,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
     prepareAudio();
     startMusic();
     ui.intro.hidden=true;ui.finish.hidden=true;ui.gameOver.hidden=true;
+    requestAnimationFrame(()=>{if(running&&!paused)canvas.focus({preventScroll:true})});
     last=performance.now();fpsWindowStart=last;fpsFrames=0;requestAnimationFrame(loop);
   }
   function togglePause(){
@@ -1520,32 +1550,40 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
   }
 
   const controls={ArrowUp:'forward',KeyW:'forward',ArrowDown:'back',KeyS:'back',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',KeyZ:'attack',KeyJ:'attack',KeyX:'power',KeyE:'power'};
+  const controlsByKey={arrowup:'forward',w:'forward',arrowdown:'back',s:'back',arrowleft:'left',a:'left',arrowright:'right',d:'right',' ':'jump',spacebar:'jump',shift:'sprint',z:'attack',j:'attack',x:'power',e:'power'};
+  const keyboardHeld=new Map(),pointerHeld=new Set();
+  function controlForEvent(e){return controls[e.code]||controlsByKey[String(e.key||'').toLowerCase()]||null}
+  function isTextEntry(target){return target instanceof Element&&target.matches('input,textarea,select,[contenteditable="true"]')}
+  function refreshControl(control){keys[control]=pointerHeld.has(control)||[...keyboardHeld.values()].includes(control)}
+  function clearControls(){keyboardHeld.clear();pointerHeld.clear();for(const key of Object.keys(keys))keys[key]=false;jumpQueued=false}
   addEventListener('keydown',e=>{
-    if(e.code==='Escape'){if(!ui.leaderboard.hidden)closeLeaderboard();else togglePause()}
-    const control=controls[e.code];
+    if(e.code==='Escape'||e.key==='Escape'){e.preventDefault();if(!ui.leaderboard.hidden)closeLeaderboard();else togglePause();return}
+    if(isTextEntry(e.target))return;
+    const control=controlForEvent(e);
     if(control){
       e.preventDefault();
-      if(control==='jump'&&!keys.jump)jumpQueued=true;
-      keys[control]=true;
+      const wasActive=keys[control];keyboardHeld.set(e.code||e.key,control);refreshControl(control);
+      if(control==='jump'&&!wasActive)jumpQueued=true;
     }
   });
-  addEventListener('keyup',e=>{if(controls[e.code])keys[controls[e.code]]=false});
-  addEventListener('blur',()=>{for(const key of Object.keys(keys))keys[key]=false;jumpQueued=false});
-  canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true});keys.attack=true;setTimeout(()=>keys.attack=false,80)});
+  addEventListener('keyup',e=>{if(isTextEntry(e.target))return;const control=controlForEvent(e);if(control){e.preventDefault();keyboardHeld.delete(e.code||e.key);refreshControl(control)}});
+  document.addEventListener('focusin',e=>{if(isTextEntry(e.target))clearControls()});
+  addEventListener('blur',clearControls);
+  canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true});pointerHeld.add('attack');refreshControl('attack');setTimeout(()=>{pointerHeld.delete('attack');refreshControl('attack')},80)});
   document.querySelectorAll('.mobile-controls button').forEach(b=>{
     const k=b.dataset.key;
-    const down=e=>{e.preventDefault();if(k==='jump'&&!keys.jump)jumpQueued=true;keys[k]=true};
-    const up=e=>{e.preventDefault();keys[k]=false};
+    const down=e=>{e.preventDefault();const wasActive=keys[k];pointerHeld.add(k);refreshControl(k);if(k==='jump'&&!wasActive)jumpQueued=true};
+    const up=e=>{e.preventDefault();pointerHeld.delete(k);refreshControl(k)};
     b.addEventListener('pointerdown',e=>{down(e);try{b.setPointerCapture(e.pointerId)}catch{}});b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
   });
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const key of Object.keys(keys))keys[key]=false;jumpQueued=false}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearControls()});
   ui.playerName.addEventListener('input',()=>{ui.playerName.setCustomValidity('');try{localStorage.setItem('puente.player.name',getPlayerName())}catch{}});
   ui.characterChoices.forEach(input=>input.addEventListener('change',()=>{if(input.checked)applyCharacterChoice(input.value)}));
   document.getElementById('startButton').addEventListener('click',()=>{
     const name=getPlayerName();ui.playerName.value=name;
     if(name.length<2){ui.playerName.setCustomValidity('Escribe un apodo de al menos 2 caracteres.');ui.playerName.reportValidity();ui.playerName.focus();return}
     ui.playerName.setCustomValidity('');try{localStorage.setItem('puente.player.name',name)}catch{}
-    canvas.focus({preventScroll:true});beginMission(true);
+    beginMission(true);
   });
   document.getElementById('retryButton').addEventListener('click',()=>beginMission(true));
   document.getElementById('restartButton').addEventListener('click',nextMission);
