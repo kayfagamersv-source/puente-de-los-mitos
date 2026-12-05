@@ -19,6 +19,21 @@
 @media(pointer:coarse) and (orientation:portrait){.stage{aspect-ratio:4/3}.mobile-controls{bottom:max(10px,env(safe-area-inset-bottom))}.mobile-controls .move-pad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px)}.mobile-controls button{width:48px;height:48px;font-size:20px}}
 .hud-card.score-card{min-width:118px;margin-left:auto;text-align:right}.score-card strong{display:block;margin-top:2px;font-family:'Press Start 2P',monospace;font-size:13px;color:#f3f5e7;text-shadow:0 2px 0 #33465e}.hud-card.relics{margin-left:0}
 
+.intro .player-name{display:flex;align-items:center;gap:10px;margin:2px 0 8px;color:#e4e7ed;font-size:11px;font-weight:700}
+.player-name input{width:min(240px,55vw);padding:8px 10px;border:1px solid #ffffff35;border-radius:7px;background:#101827;color:#fff;font:600 12px 'DM Sans',sans-serif;outline:none}
+.player-name input:focus{border-color:var(--gold);box-shadow:0 0 0 2px #f3bd6333}
+.intro .character-picker{width:min(440px,100%);max-width:440px;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px;padding:0;border:0;text-align:left}
+.character-picker legend{width:100%;padding:0 0 5px;color:#ffe39a;font-weight:700;font-size:10px;text-align:center}
+.character-option{display:flex;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid #ffffff28;border-radius:9px;background:#111827bd;cursor:pointer}
+.character-option:has(input:checked){border-color:#ffe17b;box-shadow:0 0 12px #ffb74c33;background:#2b2441}
+.character-option input{accent-color:#ffd166}
+.character-option>span:last-child{display:flex;flex-direction:column;gap:2px}
+.character-option strong{color:#f3f2ed;font-size:10px}
+.character-option small{color:#aab4c8;font-size:9px}
+.character-emblem{display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border-radius:50%;background:#4b315f;color:#ffd166;font-size:17px}
+.character-emblem.man{background:#1e4a68;color:#8ff5df}
+@media(max-width:650px){.intro .player-name{gap:6px;margin:0 0 5px;font-size:9px}.player-name input{padding:6px 8px;font-size:10px}.intro .character-picker{gap:5px;margin:0 0 7px}.character-option{gap:5px;padding:6px}.character-option strong{font-size:8px}.character-option small{font-size:7px}.character-emblem{flex-basis:22px;width:22px;height:22px;font-size:14px}}
+
 .fps-counter{align-self:center;padding:7px 9px;border:1px solid #ffffff25;border-radius:8px;background:#111827b8;color:#b7f7d4;font:600 10px 'Space Grotesk',sans-serif;letter-spacing:.05em;white-space:nowrap}
 @media(max-width:700px){.fps-counter{font-size:8px;padding:6px}}
 

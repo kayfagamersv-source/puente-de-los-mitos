@@ -11,7 +11,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
     introKicker:document.getElementById('introKicker'),introTitle:document.querySelector('#intro h2'),introText:document.getElementById('introText'),
     finishKicker:document.getElementById('finishKicker'),finishTitle:document.getElementById('finishTitle'),
     finishText:document.getElementById('finishText'),nextButton:document.getElementById('restartButton'),score:document.getElementById('scoreValue'),musicButton:document.getElementById('musicButton'),
-    timer:document.getElementById('runTimer'),playerName:document.getElementById('playerName'),leaderboard:document.getElementById('leaderboard'),leaderboardRows:document.getElementById('leaderboardRows')
+    timer:document.getElementById('runTimer'),playerName:document.getElementById('playerName'),characterChoices:[...document.querySelectorAll('input[name="characterChoice"]')],leaderboard:document.getElementById('leaderboard'),leaderboardRows:document.getElementById('leaderboardRows')
   };
   const missions=[
     {era:'ANTIGÜEDAD CLÁSICA · 431 A. C.',year:'431 A. C.',title:'El eco del Olimpo',story:'Cruza Grecia mítica, recupera los fragmentos y encuentra el portal.',sky:'#78c9d8',fog:'#91cbd7',ground:'#759f72',stone:'#667f99',accent:'#f1b75a',weapon:'Macuahuitl de obsidiana',shot:false},
@@ -41,14 +41,17 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
   }
   function saveRunRecord(completed=false){
     if(runRecorded&&!completed)return;if(completed)runRecorded=true;
-    const name=(ui.playerName?.value||'').trim().slice(0,16)||'Jugador',rows=readLeaderboard();
+    const name=(ui.playerName?.value||'').trim().replace(/\s+/g,' ').slice(0,16)||'Jugador',rows=readLeaderboard();
     const entry={id:runRecordId,name,score:campaignScore+(completed?0:score),progress:completed?missions.length:missionIndex+1,timeMs:completed?runElapsedMs:0,completed,playedAt:Date.now()},oldIndex=rows.findIndex(r=>r.id&&r.id===runRecordId);
     if(oldIndex>=0)rows[oldIndex]=entry;else rows.push(entry);
     rows.sort((a,b)=>b.score-a.score||b.progress-a.progress||((a.completed&&b.completed)?a.timeMs-b.timeMs:0));
     try{localStorage.setItem(LEADERBOARD_KEY,JSON.stringify(rows.slice(0,50)));localStorage.setItem('puente.player.name',name)}catch{}
     renderLeaderboard();
   }
-  try{ui.playerName.value=localStorage.getItem('puente.player.name')||'Jugador'}catch{}
+  let characterStyle='itzel';
+  try{ui.playerName.value=localStorage.getItem('puente.player.name')||'';characterStyle=localStorage.getItem('puente.character')==='amaru'?'amaru':'itzel'}catch{}
+  ui.characterChoices.forEach(input=>{input.checked=input.value===characterStyle});
+  document.getElementById('heroName').textContent=characterStyle==='amaru'?'Amaru':'Itzel';
   try{missionIndex=Math.max(0,Math.min(missions.length-1,Number(localStorage.getItem('puente.mission.unlocked'))||0))}catch{}
 
   const keys={forward:false,back:false,left:false,right:false,jump:false,attack:false,power:false,sprint:false};
@@ -526,38 +529,49 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
   }
   function makeHero(){
     const g=new THREE.Group();
-    const skin=mat('#bb795c',.84),hair=mat('#281923',.88),cloth=mat('#7b2f48',.82);
+    const isAmaru=characterStyle==='amaru';
+    const skin=mat(isAmaru?'#a96f50':'#bb795c',.84),hair=mat(isAmaru?'#241a18':'#281923',.88),cloth=mat(isAmaru?'#315d85':'#7b2f48',.82);
     const leather=mat('#3d3945',.82),gold=mat('#e6b45e',.38,.55),steel=mat('#c5d5df',.28,.72);
-    const turquoise=mat('#36aeb0',.38,.25),capeMat=new THREE.MeshStandardMaterial({color:'#2463a8',roughness:.82,flatShading:true,side:THREE.DoubleSide});
-    const cape=part(g,new THREE.PlaneGeometry(30,46,1,2),capeMat,0,48,-10);
+    const turquoise=mat('#36aeb0',.38,.25),capeMat=new THREE.MeshStandardMaterial({color:isAmaru?'#9b382f':'#2463a8',roughness:.82,flatShading:true,side:THREE.DoubleSide});
+    const cape=part(g,new THREE.PlaneGeometry(isAmaru?34:30,46,1,2),capeMat,0,48,-10);
     cape.rotation.x=.08;
     part(g,new THREE.BoxGeometry(26,2,2),gold,0,24,-10);
     part(g,new THREE.CylinderGeometry(11,14,29,8),cloth,0,59,0);
-    part(g,new THREE.BoxGeometry(22,19,7),mat('#984052',.78),0,63,5);
-    part(g,new THREE.BoxGeometry(4,14,2),gold,0,63,9);
+    part(g,new THREE.BoxGeometry(isAmaru?30:22,19,7),mat(isAmaru?'#47789a':'#984052',.78),0,63,5);
+    part(g,new THREE.BoxGeometry(4,14,2),isAmaru?turquoise:gold,0,63,9);
     part(g,new THREE.CylinderGeometry(12,12,5,10),leather,0,43,0);
     part(g,new THREE.CylinderGeometry(12,17,18,8),cloth,0,33,0);
     part(g,new THREE.TorusGeometry(12,1.5,5,16),gold,0,44,0).rotation.x=Math.PI/2;
     part(g,new THREE.BoxGeometry(7,6,3),gold,0,43,12);
     const head=part(g,new THREE.SphereGeometry(8,12,10),skin,0,82,0);
     head.scale.set(1,1.08,.88);
-    part(g,new THREE.SphereGeometry(9,12,8),hair,0,85,-2);
-    part(g,new THREE.SphereGeometry(7,10,8),hair,0,77,-6).scale.set(1,1,.8);
-    part(g,new THREE.CylinderGeometry(2.8,2.1,29,7),hair,0,62,-10);
-    part(g,new THREE.TorusGeometry(8.2,1.1,5,16),gold,0,84,0).rotation.x=Math.PI/2;
-    part(g,new THREE.TorusGeometry(8.5,.9,5,16),turquoise,0,82,0).rotation.x=Math.PI/2;
-    for(let i=0;i<3;i++){
-      const feather=part(g,new THREE.ConeGeometry(3.2,19,5),mat(['#db5b58','#e8b758','#39aeb0'][i],.55),-4+i*4,99,-1);
-      feather.rotation.z=(i-1)*.18;
+    if(isAmaru){
+      part(g,new THREE.SphereGeometry(9,10,8),hair,0,85,-1).scale.set(1,.72,.9);
+      for(const side of [-1,1])part(g,new THREE.SphereGeometry(3.2,7,5),hair,side*7,82,-1).scale.set(.8,1,.8);
+      part(g,new THREE.BoxGeometry(15,2,2),gold,0,88,7);
+      const feather=part(g,new THREE.ConeGeometry(3.6,13,5),turquoise,5,98,-1);feather.rotation.z=-.2;
+      part(g,new THREE.SphereGeometry(5,8,6),gold,-12,67,0).scale.set(1,.8,.8);
+      part(g,new THREE.SphereGeometry(5,8,6),gold,12,67,0).scale.set(1,.8,.8);
+    }else{
+      part(g,new THREE.SphereGeometry(9,12,8),hair,0,85,-2);
+      part(g,new THREE.SphereGeometry(7,10,8),hair,0,77,-6).scale.set(1,1,.8);
+      part(g,new THREE.CylinderGeometry(2.8,2.1,29,7),hair,0,62,-10);
+      part(g,new THREE.TorusGeometry(8.2,1.1,5,16),gold,0,84,0).rotation.x=Math.PI/2;
+      part(g,new THREE.TorusGeometry(8.5,.9,5,16),turquoise,0,82,0).rotation.x=Math.PI/2;
+      for(let i=0;i<3;i++){
+        const feather=part(g,new THREE.ConeGeometry(3.2,19,5),mat(['#db5b58','#e8b758','#39aeb0'][i],.55),-4+i*4,99,-1);
+        feather.rotation.z=(i-1)*.18;
+      }
+      part(g,new THREE.SphereGeometry(7,8,6),gold,-14,68,0).scale.set(1,.8,.8);
+      part(g,new THREE.SphereGeometry(7,8,6),gold,14,68,0).scale.set(1,.8,.8);
     }
-    part(g,new THREE.SphereGeometry(7,8,6),gold,-14,68,0).scale.set(1,.8,.8);
-    part(g,new THREE.SphereGeometry(7,8,6),gold,14,68,0).scale.set(1,.8,.8);
-    const leftArm=new THREE.Group();leftArm.position.set(-15,66,0);g.add(leftArm);
+    const armOffset=isAmaru?17:15;
+    const leftArm=new THREE.Group();leftArm.position.set(-armOffset,66,0);g.add(leftArm);
     part(leftArm,new THREE.CylinderGeometry(4.5,5,18,7),leather,0,-10,0);
     part(leftArm,new THREE.SphereGeometry(6,8,6),gold,0,0,0);
     part(leftArm,new THREE.CylinderGeometry(3.4,4,9,7),skin,0,-22,0);
     part(leftArm,new THREE.SphereGeometry(4,8,6),skin,0,-28,1);
-    const rightArm=new THREE.Group();rightArm.position.set(15,66,0);g.add(rightArm);
+    const rightArm=new THREE.Group();rightArm.position.set(armOffset,66,0);g.add(rightArm);
     part(rightArm,new THREE.CylinderGeometry(4.5,5,18,7),leather,0,-10,0);
     part(rightArm,new THREE.SphereGeometry(6,8,6),gold,0,0,0);
     part(rightArm,new THREE.CylinderGeometry(3.4,4,9,7),skin,0,-22,0);
@@ -577,7 +591,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
     g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
     g.scale.setScalar(1.1);
     world.add(g);heroMesh=g;heroParts={leftArm,rightArm,leftLeg,rightLeg,cape};
-    if(heroGltf)installHeroModel();
+    if(heroGltf&&!isAmaru)installHeroModel();
   }
   function installHeroModel(){
     if(!heroGltf||!heroMesh)return;
@@ -613,10 +627,19 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
   function loadHeroModel(){
     new GLTFLoader().load('./assets/Itzel.glb',gltf=>{
       heroGltf=gltf;
-      if(heroMesh)installHeroModel();
+      if(heroMesh&&characterStyle==='itzel')installHeroModel();
       console.info('Personaje 3D y animaciones cargados:',gltf.animations.map(a=>a.name));
     },undefined,error=>console.warn('No se pudo cargar el personaje 3D; se conserva el personaje integrado.',error));
   }
+  function applyCharacterChoice(style){
+    characterStyle=style==='amaru'?'amaru':'itzel';
+    document.getElementById('heroName').textContent=characterStyle==='amaru'?'Amaru':'Itzel';
+    try{localStorage.setItem('puente.character',characterStyle)}catch{}
+    if(heroMesh?.parent)heroMesh.parent.remove(heroMesh);
+    heroMixer?.stopAllAction();heroMixer=null;heroActions={};heroAction=null;heroMesh=null;heroParts={};
+    makeHero();
+  }
+  function getPlayerName(){return (ui.playerName.value||'').trim().replace(/\s+/g,' ').slice(0,16)}
   function updateHeroAnimation(dt,time){
     if(!heroMixer)return;
     const pace=Math.hypot(hero.vx,hero.vz);
@@ -1516,7 +1539,14 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
     b.addEventListener('pointerdown',e=>{down(e);try{b.setPointerCapture(e.pointerId)}catch{}});b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const key of Object.keys(keys))keys[key]=false;jumpQueued=false}});
-  document.getElementById('startButton').addEventListener('click',()=>{canvas.focus({preventScroll:true});beginMission(true)});
+  ui.playerName.addEventListener('input',()=>{ui.playerName.setCustomValidity('');try{localStorage.setItem('puente.player.name',getPlayerName())}catch{}});
+  ui.characterChoices.forEach(input=>input.addEventListener('change',()=>{if(input.checked)applyCharacterChoice(input.value)}));
+  document.getElementById('startButton').addEventListener('click',()=>{
+    const name=getPlayerName();ui.playerName.value=name;
+    if(name.length<2){ui.playerName.setCustomValidity('Escribe un apodo de al menos 2 caracteres.');ui.playerName.reportValidity();ui.playerName.focus();return}
+    ui.playerName.setCustomValidity('');try{localStorage.setItem('puente.player.name',name)}catch{}
+    canvas.focus({preventScroll:true});beginMission(true);
+  });
   document.getElementById('retryButton').addEventListener('click',()=>beginMission(true));
   document.getElementById('restartButton').addEventListener('click',nextMission);
   document.getElementById('pauseButton').addEventListener('click',togglePause);

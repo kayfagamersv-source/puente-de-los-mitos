@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#111827">
   <title>Puente de los Mitos — aventura low-poly 3D</title>
-  <link rel="stylesheet" href="style.css?v=records1">
+  <link rel="stylesheet" href="style.css?v=player2">
 </head>
 <body>
   <main class="shell">
@@ -23,7 +23,7 @@
     <section class="stage" aria-label="Área del juego">
       <canvas id="game" width="960" height="540" tabindex="0" aria-label="Juego de plataformas. WASD o flechas para moverte; espacio para saltar; Z o J para atacar; X o E para el poder; Escape para pausar."></canvas>
       <div class="hud">
-        <div class="hud-card"><span class="hud-label" id="eraLabel">ERA</span><strong>Itzel</strong><div id="hearts" class="hearts" aria-label="10 vidas">Vidas: 10</div></div>
+        <div class="hud-card"><span class="hud-label" id="eraLabel">ERA</span><strong id="heroName">Itzel</strong><div id="hearts" class="hearts" aria-label="10 vidas">Vidas: 10</div></div>
         <div class="hud-card relics"><span class="hud-label">FRAGMENTOS DE OBSIDIANA</span><strong><span id="relicCount">0</span><small> / 5</small></strong></div>
         <div class="hud-card score-card"><span class="hud-label">PUNTUACIÓN</span><strong id="scoreValue">0000</strong></div>
         <div class="hud-card power"><span class="hud-label">PULSO DE ATENEA · X</span><strong id="powerState">LISTO</strong></div>
@@ -40,8 +40,13 @@
           <section><strong>OBJETIVO</strong><span>Reúne 5 fragmentos y entra al portal del final.</span></section>
           <section><strong>COMBATE Y AVANCE</strong><span>Z o J atacar · X o E poder. Enemigos opcionales; la bandera marca un checkpoint.</span></section>
         </div>
+        <label class="player-name">Tu apodo <input id="playerName" type="text" minlength="2" maxlength="16" autocomplete="nickname" placeholder="Escribe tu apodo" required></label>
+        <fieldset class="character-picker" aria-label="Elige tu personaje">
+          <legend>Elige tu personaje</legend>
+          <label class="character-option"><input type="radio" name="characterChoice" value="itzel"><span class="character-emblem woman" aria-hidden="true">♀</span><span><strong>Itzel · Mujer</strong><small>Exploradora del puente</small></span></label>
+          <label class="character-option"><input type="radio" name="characterChoice" value="amaru"><span class="character-emblem man" aria-hidden="true">♂</span><span><strong>Amaru · Hombre</strong><small>Guardián de las eras</small></span></label>
+        </fieldset>
         <button id="startButton" type="button">Comenzar campaña <span>→</span></button>
-        <label class="player-name">Nombre para la tabla <input id="playerName" type="text" maxlength="16" autocomplete="nickname" placeholder="Jugador" value="Jugador"></label>
         <small>En móvil, usa los botones de la pantalla; gira el teléfono horizontalmente para jugar mejor. ESC pausa · Algunas plataformas se mueven.</small>
       </div>
       <div id="finish" class="overlay finish" hidden>
@@ -79,6 +84,6 @@
     </section>
     <footer class="legend"><span><i class="dot gold"></i> Fragmento temporal</span><span><i class="dot violet"></i> Pulso de Atenea</span><span>431 a. C. → 1325 → 1450 → 1890 → 2032 - 2088</span><span class="control-hint">WASD / flechas · Espacio saltar · Z/J atacar · X/E poder · Esc pausa</span></footer>
   </main>
-  <script type="module" src="game.js?v=records1"></script>
+  <script type="module" src="game.js?v=player2"></script>
 </body>
 </html>
