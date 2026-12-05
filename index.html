@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#111827">
+  <title>Puente de los Mitos — aventura low-poly 3D</title>
+  <link rel="stylesheet" href="style.css?v=4k11">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="back" href="../">← Proyecto</a>
+      <div><p class="eyebrow" id="chapterLabel">CAMPANA - 6 MUNDOS</p><h1>Puente de los Mitos</h1></div>
+      <span id="fpsCounter" class="fps-counter">FPS --</span>
+      <button id="musicButton" class="music-toggle" type="button" aria-label="Desactivar música" aria-pressed="true">♫ Música: ON</button>
+      <button id="pauseButton" class="pause" type="button" aria-label="Pausar juego">Ⅱ</button>
+    </header>
+    <section class="stage" aria-label="Área del juego">
+      <canvas id="game" width="960" height="540" tabindex="0" aria-label="Juego de plataformas. WASD o flechas para moverte; espacio para saltar; Z o J para atacar; X o E para el poder; Escape para pausar."></canvas>
+      <div class="hud">
+        <div class="hud-card"><span class="hud-label" id="eraLabel">ERA</span><strong>Itzel</strong><div id="hearts" class="hearts" aria-label="10 vidas">Vidas: 10</div></div>
+        <div class="hud-card relics"><span class="hud-label">FRAGMENTOS DE OBSIDIANA</span><strong><span id="relicCount">0</span><small> / 5</small></strong></div>
+        <div class="hud-card score-card"><span class="hud-label">PUNTUACIÓN</span><strong id="scoreValue">0000</strong></div>
+        <div class="hud-card power"><span class="hud-label">PULSO DE ATENEA · X</span><strong id="powerState">LISTO</strong></div>
+      </div>
+      <div class="weapon-card"><span>ARMA</span><strong id="weaponName">Macuahuitl de obsidiana</strong><small id="attackHint">Z o J · golpe corto</small></div>
+      <div class="objective"><span>OBJETIVO</span><strong id="objectiveText">Reúne 5 fragmentos y llega al portal</strong></div>
+      <div id="message" class="message" role="status" aria-live="polite"></div>
+      <div id="intro" class="overlay intro">
+        <p class="eyebrow" id="introKicker">MISIÓN 1 DE 5</p>
+        <h2>Dos mundos.<br><em>Un mismo destino.</em></h2>
+        <p id="introText">Itzel inicia una aventura que cruzará distintas eras. Reúne los fragmentos, derrota a las sombras y abre el portal.</p>
+        <div class="intro-guide" aria-label="Cómo jugar">
+          <section><strong>MOVERTE</strong><span>W A S D o flechas · Shift correr · Espacio saltar</span></section>
+          <section><strong>OBJETIVO</strong><span>Reúne 5 fragmentos y entra al portal del final.</span></section>
+          <section><strong>COMBATE Y AVANCE</strong><span>Z o J atacar · X o E poder. Enemigos opcionales; la bandera marca un checkpoint.</span></section>
+        </div>
+        <button id="startButton" type="button">Comenzar campaña <span>→</span></button>
+        <small>En móvil, usa los botones de la pantalla; gira el teléfono horizontalmente para jugar mejor. ESC pausa · Algunas plataformas se mueven.</small>
+      </div>
+      <div id="finish" class="overlay finish" hidden>
+        <p class="eyebrow" id="finishKicker">MISIÓN COMPLETADA</p><h2 id="finishTitle">El puente vuelve a brillar</h2>
+        <p id="finishText">Itzel ha reunido los fragmentos. La aventura continúa.</p>
+        <button id="restartButton" type="button">Siguiente misión <span>→</span></button>
+      </div>
+      <div id="gameOver" class="overlay finish" hidden>
+        <p class="eyebrow">REINTENTO</p><h2>La sombra te detuvo</h2>
+        <p>Conservas la misión. Vuelve a intentarlo desde el inicio.</p>
+        <button id="retryButton" type="button">Reintentar misión</button>
+      </div>
+      <div class="mobile-controls" aria-label="Controles táctiles">
+        <div class="move-pad" role="group" aria-label="Movimiento">
+          <button data-key="forward" aria-label="Avanzar">↑</button>
+          <button data-key="left" aria-label="Mover a la izquierda">←</button>
+          <button data-key="back" aria-label="Retroceder">↓</button>
+          <button data-key="right" aria-label="Mover a la derecha">→</button>
+        </div>
+        <div class="action-pad" role="group" aria-label="Acciones">
+          <button data-key="attack" aria-label="Atacar">⚔</button>
+          <button data-key="power" aria-label="Usar el don de Atenea">✦</button>
+          <button data-key="jump" aria-label="Saltar">⤒</button>
+        </div>
+      </div>
+    </section>
+    <footer class="legend"><span><i class="dot gold"></i> Fragmento temporal</span><span><i class="dot violet"></i> Pulso de Atenea</span><span>431 a. C. → 1325 → 1450 → 1890 → 2032 - 2088</span><span class="control-hint">WASD / flechas · Espacio saltar · Z/J atacar · X/E poder · Esc pausa</span></footer>
+  </main>
+  <script type="module" src="game.js?v=4k97"></script>
+</body>
+</html>
