@@ -10,7 +10,8 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
     era:document.getElementById('eraLabel'),weapon:document.getElementById('weaponName'),attackHint:document.getElementById('attackHint'),
     introKicker:document.getElementById('introKicker'),introTitle:document.querySelector('#intro h2'),introText:document.getElementById('introText'),
     finishKicker:document.getElementById('finishKicker'),finishTitle:document.getElementById('finishTitle'),
-    finishText:document.getElementById('finishText'),nextButton:document.getElementById('restartButton'),score:document.getElementById('scoreValue'),musicButton:document.getElementById('musicButton')
+    finishText:document.getElementById('finishText'),nextButton:document.getElementById('restartButton'),score:document.getElementById('scoreValue'),musicButton:document.getElementById('musicButton'),
+    timer:document.getElementById('runTimer'),playerName:document.getElementById('playerName'),leaderboard:document.getElementById('leaderboard'),leaderboardRows:document.getElementById('leaderboardRows')
   };
   const missions=[
     {era:'ANTIGÜEDAD CLÁSICA · 431 A. C.',year:'431 A. C.',title:'El eco del Olimpo',story:'Cruza Grecia mítica, recupera los fragmentos y encuentra el portal.',sky:'#78c9d8',fog:'#91cbd7',ground:'#759f72',stone:'#667f99',accent:'#f1b75a',weapon:'Macuahuitl de obsidiana',shot:false},
@@ -24,7 +25,30 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
   const CHECKPOINT_PLATFORM_INDEX=Math.floor(PLATFORM_COUNT/2);
 
   let missionIndex=0,mission,hero,enemies=[],shards=[],platforms=[],running=false,paused=false,done=false,last=0;
-  let score=0,campaignScore=0,shake=0,fpsWindowStart=0,fpsFrames=0,renderScale=1;
+  let score=0,campaignScore=0,shake=0,fpsWindowStart=0,fpsFrames=0,renderScale=1,runElapsedMs=0,runRecorded=false,runRecordId='';
+  const LEADERBOARD_KEY='puente.leaderboard.v1';
+  function readLeaderboard(){try{const rows=JSON.parse(localStorage.getItem(LEADERBOARD_KEY)||'[]');return Array.isArray(rows)?rows.filter(r=>r&&typeof r.name==='string'&&Number.isFinite(r.score)&&Number.isFinite(r.progress)&&Number.isFinite(r.timeMs)).slice(0,50):[]}catch{return[]}}
+  function formatRunTime(ms){const total=Math.max(0,Math.floor(ms/1000)),minutes=Math.floor(total/60),seconds=total%60;return String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0')}
+  function renderLeaderboard(){
+    const rows=readLeaderboard(),scoreLeader=[...rows].sort((a,b)=>b.score-a.score)[0],progressLeader=[...rows].sort((a,b)=>b.progress-a.progress||b.score-a.score)[0],timeLeader=rows.filter(r=>r.completed&&r.timeMs>0).sort((a,b)=>a.timeMs-b.timeMs)[0];
+    document.getElementById('topScore').textContent=scoreLeader?`${scoreLeader.name} · ${scoreLeader.score.toLocaleString('es')} pts`:'—';
+    document.getElementById('furthestRecord').textContent=progressLeader?`${progressLeader.name} · Mundo ${progressLeader.progress}/${missions.length}`:'—';
+    document.getElementById('fastestRecord').textContent=timeLeader?`${timeLeader.name} · ${formatRunTime(timeLeader.timeMs)}`:'Aún sin campaña completa';
+    const ranked=[...rows].sort((a,b)=>b.score-a.score||b.progress-a.progress||((a.completed&&b.completed)?a.timeMs-b.timeMs:0)).slice(0,10);
+    ui.leaderboardRows.replaceChildren();
+    if(!ranked.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.textContent='Todavía no hay partidas guardadas.';tr.append(td);ui.leaderboardRows.append(tr);return}
+    ranked.forEach((r,i)=>{const tr=document.createElement('tr');[String(i+1),r.name,r.score.toLocaleString('es'),`Mundo ${r.progress}/${missions.length}`,r.completed?formatRunTime(r.timeMs):'—'].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.append(td)});ui.leaderboardRows.append(tr)})
+  }
+  function saveRunRecord(completed=false){
+    if(runRecorded&&!completed)return;if(completed)runRecorded=true;
+    const name=(ui.playerName?.value||'').trim().slice(0,16)||'Jugador',rows=readLeaderboard();
+    const entry={id:runRecordId,name,score:campaignScore+(completed?0:score),progress:completed?missions.length:missionIndex+1,timeMs:completed?runElapsedMs:0,completed,playedAt:Date.now()},oldIndex=rows.findIndex(r=>r.id&&r.id===runRecordId);
+    if(oldIndex>=0)rows[oldIndex]=entry;else rows.push(entry);
+    rows.sort((a,b)=>b.score-a.score||b.progress-a.progress||((a.completed&&b.completed)?a.timeMs-b.timeMs:0));
+    try{localStorage.setItem(LEADERBOARD_KEY,JSON.stringify(rows.slice(0,50)));localStorage.setItem('puente.player.name',name)}catch{}
+    renderLeaderboard();
+  }
+  try{ui.playerName.value=localStorage.getItem('puente.player.name')||'Jugador'}catch{}
   try{missionIndex=Math.max(0,Math.min(missions.length-1,Number(localStorage.getItem('puente.mission.unlocked'))||0))}catch{}
 
   const keys={forward:false,back:false,left:false,right:false,jump:false,attack:false,power:false,sprint:false};
@@ -1198,6 +1222,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
     return value<target?Math.min(value+amount,target):Math.max(value-amount,target);
   }
   function update(dt){
+    runElapsedMs+=dt;if(ui.timer)ui.timer.textContent=formatRunTime(runElapsedMs);
     const f=Math.min(dt/16.67,2);
     advancePlatforms(dt);
     if(hero.onGround&&hero.platformIndex!==null){
@@ -1241,7 +1266,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
       hero.x=respawnPlatform?.x??0;hero.z=respawnPlatform?.z??PLATFORM_START_Z;hero.y=(respawnPlatform?.y??0)+16;hero.vx=0;hero.vz=0;hero.vy=0;
       playSfx(hero.hp<=0?'death':'damage');
       hero.onGround=true;hero.platformIndex=respawnIndex;hero.coyote=8;hero.jumpBuffer=0;hero.invuln=90;hero.land=0;shake=.65;popup(checkpointReached?'¡Caíste! Regresas al checkpoint':'¡Caíste en la lava!');
-      if(hero.hp<=0){running=false;ui.gameOver.hidden=false}
+      if(hero.hp<=0){running=false;ui.gameOver.hidden=false;saveRunRecord(false)}
     }
     if(keys.attack)attack();
     if(hero.attackTimer>0&&hero.attackTimer<=12&&!hero.attackResolved)resolveSwordHit();
@@ -1270,7 +1295,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
       e.x=Math.max(e.platform.x-e.platform.w/2+18,Math.min(e.platform.x+e.platform.w/2-18,e.x+e.vx*f));
       e.z=Math.max(e.platform.z-e.platform.d/2+18,Math.min(e.platform.z+e.platform.d/2-18,e.z+e.vz*f));
       e.mesh.position.set(e.x,e.y||16,e.z);
-      if(dist<35&&hero.invuln<=0){hero.hp--;hero.invuln=90;shake=.35;popup('Impacto de sombra');playSfx(hero.hp<=0?'death':'damage',dxh/150);if(hero.hp<=0){running=false;ui.gameOver.hidden=false}}
+      if(dist<35&&hero.invuln<=0){hero.hp--;hero.invuln=90;shake=.35;popup('Impacto de sombra');playSfx(hero.hp<=0?'death':'damage',dxh/150);if(hero.hp<=0){running=false;ui.gameOver.hidden=false;saveRunRecord(false)}}
     }
     for(const s of shards){
       if(!s.taken&&Math.hypot(hero.x-s.x,hero.z-s.z)<36){s.taken=true;s.mesh.visible=false;ui.count.textContent=String(Number(ui.count.textContent)+1);score+=250;popup('Fragmento recuperado');playSfx('collect')}
@@ -1301,6 +1326,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
   function finishMission(){
     done=true;running=false;ui.finish.hidden=false;playSfx('power');
     campaignScore+=score;
+    saveRunRecord(false);
     const next=missionIndex+1;
     if(next<missions.length){
       ui.finishKicker.textContent='MISIÓN '+(missionIndex+1)+' COMPLETADA';
@@ -1309,6 +1335,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
       ui.nextButton.textContent='Viajar a '+missions[next].year+' →';
       try{localStorage.setItem('puente.mission.unlocked',String(next))}catch{}
     }else{
+      saveRunRecord(true);
       ui.finishKicker.textContent='CAMPAÑA COMPLETADA';
       ui.finishTitle.textContent='El puente está a salvo';
       ui.finishText.textContent='Puntuación de campaña '+String(campaignScore).padStart(4,'0')+'.';
@@ -1368,7 +1395,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
       const playerCenter=hero.y+45;
       if(breathing&&!dragon.hit&&hero.invuln<=0&&hero.z<=fireStartZ&&hero.z>=fireStartZ-fireLength&&Math.abs(hero.x-body.position.x)<38&&Math.abs(playerCenter-fireHeight)<70){
         dragon.hit=true;hero.hp--;hero.invuln=90;shake=.5;popup('Aliento de dragon!');playSfx(hero.hp<=0?'death':'damage',(hero.x-body.position.x)/100);
-        if(hero.hp<=0){running=false;ui.gameOver.hidden=false}
+        if(hero.hp<=0){running=false;ui.gameOver.hidden=false;saveRunRecord(false)}
       }
     }
     if(heroMesh){
@@ -1453,7 +1480,8 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
     }
     last=time;render(time,dt);requestAnimationFrame(loop);
   }
-  function beginMission(){
+  function beginMission(newAttempt=false){
+    if(newAttempt){campaignScore=0;runElapsedMs=0;runRecorded=false;runRecordId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);if(ui.timer)ui.timer.textContent='00:00'}
     updateMenu();resetMission();running=true;paused=false;done=false;
     prepareAudio();
     startMusic();
@@ -1465,12 +1493,12 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
     document.getElementById('pauseButton').textContent=paused?'▶':'Ⅱ';
   }
   function nextMission(){
-    if(missionIndex<missions.length-1){missionIndex++;beginMission()}else{missionIndex=0;campaignScore=0;updateMenu();resetMission();ui.finish.hidden=true;ui.intro.hidden=false}
+    if(missionIndex<missions.length-1){missionIndex++;beginMission()}else{missionIndex=0;campaignScore=0;runElapsedMs=0;runRecorded=false;runRecordId='';if(ui.timer)ui.timer.textContent='00:00';updateMenu();resetMission();ui.finish.hidden=true;ui.intro.hidden=false}
   }
 
   const controls={ArrowUp:'forward',KeyW:'forward',ArrowDown:'back',KeyS:'back',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',KeyZ:'attack',KeyJ:'attack',KeyX:'power',KeyE:'power'};
   addEventListener('keydown',e=>{
-    if(e.code==='Escape')togglePause();
+    if(e.code==='Escape'){if(!ui.leaderboard.hidden)closeLeaderboard();else togglePause()}
     const control=controls[e.code];
     if(control){
       e.preventDefault();
@@ -1488,11 +1516,17 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
     b.addEventListener('pointerdown',e=>{down(e);try{b.setPointerCapture(e.pointerId)}catch{}});b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const key of Object.keys(keys))keys[key]=false;jumpQueued=false}});
-  document.getElementById('startButton').addEventListener('click',()=>{canvas.focus({preventScroll:true});beginMission()});
-  document.getElementById('retryButton').addEventListener('click',beginMission);
+  document.getElementById('startButton').addEventListener('click',()=>{canvas.focus({preventScroll:true});beginMission(true)});
+  document.getElementById('retryButton').addEventListener('click',()=>beginMission(true));
   document.getElementById('restartButton').addEventListener('click',nextMission);
   document.getElementById('pauseButton').addEventListener('click',togglePause);
+  let leaderboardResumeGame=false;
+  const closeLeaderboard=()=>{ui.leaderboard.hidden=true;if(leaderboardResumeGame)paused=false;leaderboardResumeGame=false;document.getElementById('leaderboardButton').focus()};
+  document.getElementById('leaderboardButton').addEventListener('click',()=>{renderLeaderboard();leaderboardResumeGame=running&&!paused;if(leaderboardResumeGame)paused=true;ui.leaderboard.hidden=false;document.getElementById('closeLeaderboard').focus()});
+  document.getElementById('closeLeaderboard').addEventListener('click',closeLeaderboard);
+  ui.leaderboard.addEventListener('click',e=>{if(e.target===ui.leaderboard)closeLeaderboard()});
+  document.getElementById('clearLeaderboard').addEventListener('click',()=>{if(!confirm('¿Borrar los récords guardados en este navegador?'))return;try{localStorage.removeItem(LEADERBOARD_KEY)}catch{}renderLeaderboard()});
   ui.musicButton.addEventListener('click',()=>setMusicEnabled(!musicEnabled));
 
-  updateMenu();resetMission();loadHeroModel();resize();render(0);
+  updateMenu();resetMission();renderLeaderboard();loadHeroModel();resize();render(0);
 })();
